@@ -1831,6 +1831,21 @@ fn get_pyth_price(pyth_price_info: &AccountInfo, clock: &Clock) -> Result<Decima
         LendingError::InvalidOracleConfig
     })?;
 
+    // Validate confidence interval to prevent unfair liquidations during volatility
+    // A confidence ratio > 10% indicates high uncertainty in the price
+    const MAX_CONFIDENCE_RATIO: u64 = 100_000_000; // 10% = 0.1 * 1e9 for precision
+    let confidence_ratio = (pyth_price.agg.conf as u128)
+        .checked_mul(1_000_000_000) // Multiply by 1e9 for precision
+        .and_then(|v| v.checked_div(price as u128))
+        .ok_or(LendingError::MathOverflow)?;
+    if confidence_ratio > MAX_CONFIDENCE_RATIO as u128 {
+        msg!(
+            "Oracle confidence interval too wide: {} basis points",
+            confidence_ratio / 10_000_000
+        );
+        return Err(LendingError::InvalidOracleConfig.into());
+    }
+
     let market_price = if pyth_price.expo >= 0 {
         let exponent = pyth_price
             .expo
