@@ -89,23 +89,23 @@ pub fn process_relinquish_vote(program_id: &Pubkey, accounts: &[AccountInfo]) ->
                     option.vote_weight = option
                         .vote_weight
                         .checked_sub(choice.get_choice_weight(vote_record_data.voter_weight)?)
-                        .unwrap();
+                        .ok_or(GovernanceError::ArithmeticOverflow)?;
                 }
             }
             Vote::Deny => {
                 proposal_data.deny_vote_weight = Some(
                     proposal_data
                         .deny_vote_weight
-                        .unwrap()
+                        .ok_or(GovernanceError::InvalidProposalForVoterRecord)?
                         .checked_sub(vote_record_data.voter_weight)
-                        .unwrap(),
+                        .ok_or(GovernanceError::ArithmeticOverflow)?,
                 )
             }
             Vote::Veto => {
                 proposal_data.veto_vote_weight = proposal_data
                     .veto_vote_weight
                     .checked_sub(vote_record_data.voter_weight)
-                    .unwrap();
+                    .ok_or(GovernanceError::ArithmeticOverflow)?;
             }
             Vote::Abstain => {
                 return Err(GovernanceError::NotSupportedVoteType.into());
@@ -133,7 +133,7 @@ pub fn process_relinquish_vote(program_id: &Pubkey, accounts: &[AccountInfo]) ->
     token_owner_record_data.unrelinquished_votes_count = token_owner_record_data
         .unrelinquished_votes_count
         .checked_sub(1)
-        .unwrap();
+        .ok_or(GovernanceError::ArithmeticOverflow)?;
 
     token_owner_record_data.serialize(&mut token_owner_record_info.data.borrow_mut()[..])?;
 

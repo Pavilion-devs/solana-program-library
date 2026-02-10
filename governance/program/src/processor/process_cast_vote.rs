@@ -100,7 +100,7 @@ pub fn process_cast_vote(
     voter_token_owner_record_data.unrelinquished_votes_count = voter_token_owner_record_data
         .unrelinquished_votes_count
         .checked_add(1)
-        .unwrap();
+        .ok_or(GovernanceError::ArithmeticOverflow)?;
 
     let realm_config_info = next_account_info(account_info_iter)?; // 9
     let realm_config_data =
@@ -123,23 +123,23 @@ pub fn process_cast_vote(
                 option.vote_weight = option
                     .vote_weight
                     .checked_add(choice.get_choice_weight(voter_weight)?)
-                    .unwrap();
+                    .ok_or(GovernanceError::ArithmeticOverflow)?;
             }
         }
         Vote::Deny => {
             proposal_data.deny_vote_weight = Some(
                 proposal_data
                     .deny_vote_weight
-                    .unwrap()
+                    .ok_or(GovernanceError::InvalidProposalForVoterRecord)?
                     .checked_add(voter_weight)
-                    .unwrap(),
+                    .ok_or(GovernanceError::ArithmeticOverflow)?,
             )
         }
         Vote::Veto => {
             proposal_data.veto_vote_weight = proposal_data
                 .veto_vote_weight
                 .checked_add(voter_weight)
-                .unwrap();
+                .ok_or(GovernanceError::ArithmeticOverflow)?;
         }
         Vote::Abstain => {
             return Err(GovernanceError::NotSupportedVoteType.into());
